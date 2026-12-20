@@ -1,8 +1,8 @@
 {
-  "name": "hw-34-react",
+  "name": "hw-38-react",
   "version": "0.1.0",
   "private": true,
-  "homepage": "https://aretmbarsukov.github.io/HW-34-react/",
+  "homepage": "https://aretmbarsukov.github.io/HW-38-react/",
   "dependencies": {
     "@testing-library/jest-dom": "^5.16.3",
     "@testing-library/react": "^12.1.4",

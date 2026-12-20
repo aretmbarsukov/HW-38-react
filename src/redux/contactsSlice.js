@@ -1,26 +1,24 @@
-import { createSlice, isAnyOf } from '@reduxjs/toolkit';
+import { createEntityAdapter, createSlice, isAnyOf } from '@reduxjs/toolkit';
 import { addContact, deleteContact, fetchContacts } from './operations';
+
+// Normalized storage: { ids: [...], entities: { [id]: contact } }, ids sorted by name.
+export const contactsAdapter = createEntityAdapter({
+  sortComparer: (a, b) => a.name.localeCompare(b.name, 'uk'),
+});
 
 const operations = [fetchContacts, addContact, deleteContact];
 
 const contactsSlice = createSlice({
   name: 'contacts',
-  initialState: {
-    items: [],
+  initialState: contactsAdapter.getInitialState({
     isLoading: false,
     error: null,
-  },
+  }),
   extraReducers: builder => {
     builder
-      .addCase(fetchContacts.fulfilled, (state, action) => {
-        state.items = action.payload;
-      })
-      .addCase(addContact.fulfilled, (state, action) => {
-        state.items.push(action.payload);
-      })
-      .addCase(deleteContact.fulfilled, (state, action) => {
-        state.items = state.items.filter(item => item.id !== action.payload);
-      })
+      .addCase(fetchContacts.fulfilled, contactsAdapter.setAll)
+      .addCase(addContact.fulfilled, contactsAdapter.addOne)
+      .addCase(deleteContact.fulfilled, contactsAdapter.removeOne)
       .addMatcher(isAnyOf(...operations.map(op => op.pending)), state => {
         state.isLoading = true;
         state.error = null;

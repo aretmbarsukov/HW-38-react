@@ -1,6 +1,13 @@
 import { createSelector } from '@reduxjs/toolkit';
+import { contactsAdapter } from './contactsSlice';
 
-export const selectContacts = state => state.contacts.items;
+export const {
+  selectAll: selectContacts,
+  selectById: selectContactById,
+  selectIds: selectContactIds,
+  selectTotal: selectContactsTotal,
+} = contactsAdapter.getSelectors(state => state.contacts);
+
 export const selectIsLoading = state => state.contacts.isLoading;
 export const selectError = state => state.contacts.error;
 export const selectFilter = state => state.filter;

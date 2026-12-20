@@ -1,7 +1,10 @@
 import { createAppStore } from './store';
+import { contactsAdapter } from './contactsSlice';
 import { changeFilter } from './filterSlice';
 import { addContact, deleteContact, fetchContacts } from './operations';
 import {
+  selectContactById,
+  selectContacts,
   selectError,
   selectIsLoading,
   selectVisibleContacts,
@@ -11,6 +14,12 @@ const API_URL = 'https://test.mockapi.io/api/v1';
 
 const first = { id: '1', name: 'Олена Коваль', phone: '+380 11 111 11 11' };
 const second = { id: '2', name: 'Іван Петренко', phone: '+380 22 222 22 22' };
+
+const contactsState = contacts =>
+  contactsAdapter.setAll(
+    contactsAdapter.getInitialState({ isLoading: false, error: null }),
+    contacts
+  );
 
 const jsonResponse = (body, status = 200) => ({
   ok: status >= 200 && status < 300,
@@ -30,7 +39,7 @@ afterEach(() => {
 describe('contacts state', () => {
   it('has the required initial shape', () => {
     expect(createAppStore().getState()).toEqual({
-      contacts: { items: [], isLoading: false, error: null },
+      contacts: { ids: [], entities: {}, isLoading: false, error: null },
       filter: '',
     });
   });
@@ -50,7 +59,8 @@ describe('contacts state', () => {
       expect.objectContaining({ method: 'GET' })
     );
     expect(store.getState().contacts).toEqual({
-      items: [first, second],
+      ids: ['2', '1'],
+      entities: { 1: first, 2: second },
       isLoading: false,
       error: null,
     });
@@ -59,7 +69,7 @@ describe('contacts state', () => {
   it('adds a contact with POST', async () => {
     fetch.mockResolvedValueOnce(jsonResponse(second, 201));
     const store = createAppStore({
-      contacts: { items: [first], isLoading: false, error: null },
+      contacts: contactsState([first]),
     });
 
     await store.dispatch(addContact({ name: second.name, phone: second.phone }));
@@ -71,13 +81,13 @@ describe('contacts state', () => {
       name: second.name,
       phone: second.phone,
     });
-    expect(store.getState().contacts.items).toEqual([first, second]);
+    expect(selectContacts(store.getState())).toEqual([second, first]);
   });
 
   it('deletes a contact with DELETE', async () => {
     fetch.mockResolvedValueOnce(jsonResponse(first));
     const store = createAppStore({
-      contacts: { items: [first, second], isLoading: false, error: null },
+      contacts: contactsState([first, second]),
     });
 
     await store.dispatch(deleteContact(first.id));
@@ -86,20 +96,21 @@ describe('contacts state', () => {
       `${API_URL}/contacts/1`,
       expect.objectContaining({ method: 'DELETE' })
     );
-    expect(store.getState().contacts.items).toEqual([second]);
+    expect(store.getState().contacts.ids).toEqual(['2']);
+    expect(selectContactById(store.getState(), '1')).toBeUndefined();
   });
 
   it('stores a readable error and keeps items when a request fails', async () => {
     fetch.mockResolvedValueOnce(jsonResponse({}, 404));
     const store = createAppStore({
-      contacts: { items: [first], isLoading: false, error: null },
+      contacts: contactsState([first]),
     });
 
     await store.dispatch(deleteContact('missing'));
 
     expect(selectError(store.getState())).toBe('Контакт не знайдено.');
     expect(selectIsLoading(store.getState())).toBe(false);
-    expect(store.getState().contacts.items).toEqual([first]);
+    expect(selectContacts(store.getState())).toEqual([first]);
   });
 
   it('does not retry POST, so a contact is never created twice', async () => {
@@ -123,7 +134,7 @@ describe('contacts state', () => {
     await store.dispatch(fetchContacts());
 
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(store.getState().contacts.items).toEqual([first]);
+    expect(selectContacts(store.getState())).toEqual([first]);
     expect(selectError(store.getState())).toBeNull();
   });
 
@@ -149,9 +160,20 @@ describe('contacts state', () => {
     expect(selectError(store.getState())).toMatch(/REACT_APP_API_URL/);
   });
 
+  it('keeps contacts sorted by name regardless of server order', async () => {
+    const third = { id: '3', name: 'Андрій Шевчук', phone: '+380 33 333 33 33' };
+    fetch.mockResolvedValueOnce(jsonResponse([first, second, third]));
+    const store = createAppStore();
+
+    await store.dispatch(fetchContacts());
+
+    expect(store.getState().contacts.ids).toEqual(['3', '2', '1']);
+    expect(store.getState().contacts.entities['3']).toEqual(third);
+  });
+
   it('filters visible contacts by name', () => {
     const store = createAppStore({
-      contacts: { items: [first, second], isLoading: false, error: null },
+      contacts: contactsState([first, second]),
     });
 
     store.dispatch(changeFilter('  коваль '));
